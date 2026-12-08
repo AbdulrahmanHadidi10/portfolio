@@ -217,6 +217,18 @@ function applyLang(lang, save) {
 }
 applyLang(root.getAttribute("lang") === "ar" ? "ar" : "en", false);
 loadGitHubProjects();
+
+// Load projects.js with a per-minute version, so the browser's 10-minute cache
+// never hides projects that were just published from the dashboard.
+(function loadManualProjects() {
+  const s = document.createElement("script");
+  s.src = "projects.js?v=" + Math.floor(Date.now() / 60000);
+  s.onload = () => {
+    renderProjects(root.getAttribute("lang") === "ar" ? "ar" : "en", false);
+    document.querySelectorAll("#projects-grid .reveal:not(.visible)").forEach((el) => observer.observe(el));
+  };
+  document.head.appendChild(s);
+})();
 langButtons.forEach((b) => b.addEventListener("click", () => {
   if (root.getAttribute("lang") !== b.dataset.langValue) applyLang(b.dataset.langValue, true);
 }));
