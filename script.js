@@ -106,11 +106,57 @@ const safeUrl = (u) => {
   return /^https?:\/\//i.test(u) || /^[\w\-./]+$/.test(u) ? u : "";
 };
 
+// ===== Projects from GitHub =====
+// Any public repo with the topic "portfolio" is added automatically after the manual projects.
+const GITHUB_USER = "AbdulrahmanHadidi10";
+const GITHUB_TOPIC = "portfolio";
+let githubProjects = [];
+
+const normUrl = (u) => String(u || "").toLowerCase().replace(/\/+$/, "");
+const prettyName = (name) => name.replace(/[-_]+/g, " ").trim();
+
+async function loadGitHubProjects() {
+  const CACHE_KEY = "gh-projects", CACHE_MS = 10 * 60 * 1000;
+  let repos = null;
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+    if (cached && Date.now() - cached.at < CACHE_MS) repos = cached.repos;
+  } catch (e) {}
+
+  if (!repos) {
+    try {
+      const res = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=updated&per_page=100`);
+      if (!res.ok) return; // if GitHub fails, keep the manual projects as they are
+      repos = (await res.json()).map((r) => ({
+        name: r.name, description: r.description, language: r.language,
+        topics: r.topics || [], html_url: r.html_url, fork: r.fork, archived: r.archived
+      }));
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), repos })); } catch (e) {}
+    } catch (e) { return; }
+  }
+
+  githubProjects = repos
+    .filter((r) => r.topics.includes(GITHUB_TOPIC) && !r.archived)
+    .map((r) => ({
+      id: "gh-" + r.name,
+      title: { en: prettyName(r.name) },
+      description: { en: r.description || "" },
+      tags: [r.language, ...r.topics.filter((t) => t !== GITHUB_TOPIC)].filter(Boolean),
+      link: r.html_url,
+      image: ""
+    }));
+
+  if (githubProjects.length) renderProjects(root.getAttribute("lang") === "ar" ? "ar" : "en", true);
+}
+
 function renderProjects(lang, reveal) {
   const grid = document.getElementById("projects-grid");
   const t = I18N[lang];
   const pick = (o) => (o && (o[lang] || o.en || o.ar)) || "";
-  const list = Array.isArray(window.PROJECTS) ? window.PROJECTS : [];
+  const manual = Array.isArray(window.PROJECTS) ? window.PROJECTS : [];
+  const manualLinks = new Set(manual.map((p) => normUrl(p.link)));
+  // skip a GitHub repo that's already added by hand (same link)
+  const list = [...manual, ...githubProjects.filter((p) => !manualLinks.has(normUrl(p.link)))];
   const cls = reveal ? "reveal visible" : "reveal";
 
   const cards = list.map((p, i) => {
@@ -170,6 +216,7 @@ function applyLang(lang, save) {
   if (save) store.set("lang", lang);
 }
 applyLang(root.getAttribute("lang") === "ar" ? "ar" : "en", false);
+loadGitHubProjects();
 langButtons.forEach((b) => b.addEventListener("click", () => {
   if (root.getAttribute("lang") !== b.dataset.langValue) applyLang(b.dataset.langValue, true);
 }));
