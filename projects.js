@@ -33,6 +33,6 @@ window.PROJECTS = [
       "JavaScript"
     ],
     "link": "https://github.com/AbdulrahmanHadidi10",
-    "image": ""
+    "image": "images/portfolio-cover.png"
   }
 ];
